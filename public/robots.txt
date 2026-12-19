@@ -1,6 +1,9 @@
 User-agent: *
 Allow: /
 
+Sitemap: https://portfolio.sathyamusicalstudio.in/sitemap.xml
+schemamap: https://portfolio.sathyamusicalstudio.in/schema-map.xml
+
 # Disallow AI model training crawlers
 User-agent: GPTBot
 Disallow: /

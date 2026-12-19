@@ -5,6 +5,7 @@ const PORTFOLIO_PROFILE = {
   location: 'Ranipet, Tamil Nadu, India',
   email: 'bharathkumarars@gmail.com',
   linkedin: 'https://www.linkedin.com/in/bharath-kumar-ar-s-848a44214/',
+  github: 'https://github.com/bharath410bk',
   skills: [
     'HTML',
     'CSS',
@@ -61,6 +62,12 @@ const PRICING_TIERS = [
   },
 ];
 
+function toolTextResult(payload) {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+  };
+}
+
 /**
  * Register portfolio tools via WebMCP (`document.modelContext.registerTool`),
  * using `navigator.modelContext` only as a trailing compatibility fallback.
@@ -79,58 +86,75 @@ export function registerWebMCPTools() {
   const tools = [
     {
       name: 'get_portfolio_profile',
-      description: 'Get Bharath Kumar AR S developer profile, skills, experience, and contact details.',
+      title: 'Get Developer Profile',
+      description: 'Return Bharath Kumar AR S profile, skills, company, and contact links.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-      execute: async () => PORTFOLIO_PROFILE,
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      execute: async () => toolTextResult(PORTFOLIO_PROFILE),
     },
     {
       name: 'list_projects',
-      description: 'List featured software projects, optionally filtered by keyword.',
+      title: 'List Portfolio Projects',
+      description: 'List featured software projects, optionally filtered by a keyword query.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Optional keyword to filter project titles or descriptions.' },
+          query: {
+            type: 'string',
+            description: 'Optional keyword to filter project titles or descriptions.',
+          },
         },
         additionalProperties: false,
       },
+      annotations: { readOnlyHint: true, idempotentHint: true },
       execute: async (input = {}) => {
         const q = String(input.query || '').trim().toLowerCase();
-        if (!q) return { projects: PROJECTS };
-        return {
-          projects: PROJECTS.filter(
-            (p) => p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
-          ),
-        };
+        const projects = q
+          ? PROJECTS.filter(
+              (p) =>
+                p.title.toLowerCase().includes(q) ||
+                p.description.toLowerCase().includes(q)
+            )
+          : PROJECTS;
+        return toolTextResult({ count: projects.length, projects });
       },
     },
     {
       name: 'get_service_pricing',
-      description: 'Get transparent web development and consulting pricing tiers in USD.',
+      title: 'Get Service Pricing',
+      description: 'Return transparent web development and consulting pricing tiers in USD.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-      execute: async () => ({
-        pricingUrl: 'https://portfolio.sathyamusicalstudio.in/pricing',
-        tiers: PRICING_TIERS,
-      }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      execute: async () =>
+        toolTextResult({
+          pricingUrl: 'https://portfolio.sathyamusicalstudio.in/pricing',
+          tiers: PRICING_TIERS,
+        }),
     },
     {
       name: 'navigate_to_section',
-      description: 'Scroll the portfolio page to a specific section.',
+      title: 'Navigate Portfolio Section',
+      description: 'Scroll the portfolio page to a specific section by ID.',
       inputSchema: {
         type: 'object',
         properties: {
           section: {
             type: 'string',
+            description: 'Target section ID on the portfolio page.',
             enum: ['hero', 'skills', 'experience', 'projects', 'contact'],
           },
         },
         required: ['section'],
         additionalProperties: false,
       },
+      annotations: { readOnlyHint: false, idempotentHint: true },
       execute: async ({ section }) => {
         const el = document.getElementById(section);
-        if (!el) return { ok: false, error: `Section "${section}" not found.` };
+        if (!el) {
+          return toolTextResult({ ok: false, error: `Section "${section}" not found.` });
+        }
         el.scrollIntoView({ behavior: 'smooth' });
-        return { ok: true, navigatedTo: section };
+        return toolTextResult({ ok: true, navigatedTo: section });
       },
     },
   ];
@@ -139,7 +163,7 @@ export function registerWebMCPTools() {
     try {
       modelContext.registerTool(tool);
     } catch {
-      // Ignore duplicate registrations on hot reload
+      // Ignore duplicate registrations during HMR
     }
   }
 }
