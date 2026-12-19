@@ -3,7 +3,7 @@ main = "worker/index.js"
 compatibility_date = "2025-01-01"
 
 routes = [
-  { pattern = "portfolio.satyamusicalstudio.in", custom_domain = true }
+  { pattern = "portfolio.sathyamusicalstudio.in", custom_domain = true }
 ]
 
 [assets]
