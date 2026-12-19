@@ -1,4 +1,23 @@
-const ORIGIN = 'https://portfolio.sathyamusicalstudio.in';
+import {
+  ORIGIN,
+  PORTFOLIO_PROFILE,
+  PROJECTS,
+  PRICING_TIERS,
+  OPENAPI_SPEC,
+  LLMS_TXT,
+  DOCS_LLMS_TXT,
+  API_LLMS_TXT,
+  PRICING_LLMS_TXT,
+  INDEX_MD,
+  PRICING_MD,
+  API_MD,
+  DOCS_MD,
+  MCP_MD,
+  AUTH_MD,
+  PORTFOLIO_SKILL_MD,
+  renderPageHtml,
+} from './content.js';
+import { handleMcpRequest } from './mcp.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -8,115 +27,70 @@ const SECURITY_HEADERS = {
   'X-Robots-Tag': 'index, follow, noai, noimageai',
 };
 
-const PRICING_HTML = `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="index, follow, noai, noimageai" />
-    <meta name="description" content="Transparent web development, ASP.NET Core, WordPress, React, and Cloudflare Workers pricing from Bharath Kumar AR S." />
-    <link rel="canonical" href="${ORIGIN}/pricing" />
-    <title>Pricing &amp; Services | Bharath Kumar AR S</title>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "Service",
-        "name": "Web Development & Software Consulting",
-        "serviceType": "Web Development",
-        "provider": {
-          "@type": "Person",
-          "name": "Bharath Kumar AR S",
-          "url": "${ORIGIN}"
-        },
-        "offers": [
-          {
-            "@type": "Offer",
-            "name": "Starter Portfolio or Business Website",
-            "description": "Responsive portfolio or WordPress website with SEO metadata and Cloudflare Workers hosting setup.",
-            "price": "250",
-            "priceCurrency": "USD",
-            "availability": "https://schema.org/InStock",
-            "url": "${ORIGIN}/pricing"
-          },
-          {
-            "@type": "Offer",
-            "name": "Full-Stack Web Application",
-            "description": "Custom ASP.NET Core or React web application with Cloudflare Workers API, SQL database integration, and deployment.",
-            "price": "600",
-            "priceCurrency": "USD",
-            "availability": "https://schema.org/InStock",
-            "url": "${ORIGIN}/pricing"
-          },
-          {
-            "@type": "Offer",
-            "name": "Hourly Web Development & Consulting",
-            "description": "On-demand engineering support for WordPress, ASP.NET Core, React, and Cloudflare Workers.",
-            "price": "40",
-            "priceCurrency": "USD",
-            "availability": "https://schema.org/InStock",
-            "url": "${ORIGIN}/pricing"
-          }
-        ]
-      }
-    </script>
-    <style>
-      body { font-family: system-ui, -apple-system, sans-serif; background: #0b0f19; color: #e2e8f0; margin: 0; padding: 2rem; line-height: 1.6; }
-      main { max-width: 900px; margin: 0 auto; }
-      a { color: #38bdf8; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin: 2rem 0; }
-      .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 1.5rem; }
-      .price { font-size: 1.75rem; font-weight: 700; color: #38bdf8; margin: 0.5rem 0; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <nav aria-label="Breadcrumb"><a href="/">Back to Portfolio</a></nav>
-      <h1>Web Development Services &amp; Pricing</h1>
-      <p>Transparent project and hourly rates by Bharath Kumar AR S for websites, ASP.NET Core backends, WordPress platforms, React interfaces, and Cloudflare Workers deployments.</p>
-      <div class="grid">
-        <section class="card">
-          <h2>Starter Website</h2>
-          <p class="price">$250 USD</p>
-          <p>Responsive portfolio or WordPress site, semantic SEO metadata, contact integration, and Cloudflare Workers deployment.</p>
-        </section>
-        <section class="card">
-          <h2>Full-Stack Web Application</h2>
-          <p class="price">$600 USD</p>
-          <p>End-to-end React or ASP.NET Core application with REST APIs, SQL database schema, authentication, and production CI/CD.</p>
-        </section>
-        <section class="card">
-          <h2>Hourly Consulting</h2>
-          <p class="price">$40 USD / hr</p>
-          <p>Targeted debugging, WordPress maintenance, performance optimization, and Cloudflare Workers migration support.</p>
-        </section>
-      </div>
-      <section>
-        <h2>How to Book</h2>
-        <p>Email <a href="mailto:bharathkumarars@gmail.com">bharathkumarars@gmail.com</a> or call +91 9488534631 with your project scope and timeline.</p>
-      </section>
-    </main>
-  </body>
-</html>`;
+const BASE_LINK_HEADER = [
+  '</sitemap.xml>; rel="sitemap"',
+  '</openapi.json>; rel="service-desc"; type="application/openapi+json"',
+  '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"',
+  '</llms.txt>; rel="describedby"; type="text/plain"',
+];
 
-const AUTH_MD = `# Agent Authentication & Access (portfolio.sathyamusicalstudio.in)
+const AI_USER_AGENTS = ['ChatGPT-User', 'Claude-User', 'Perplexity-User'];
 
-This site is a public developer portfolio and service catalog for **Bharath Kumar AR S**.
+function pageLinkHeader(mdPath) {
+  return [...BASE_LINK_HEADER, `<${mdPath}>; rel="alternate"; type="text/markdown"`].join(', ');
+}
 
-## Access Model
-- **Public Read Access:** All portfolio pages (\`/\`, \`/pricing\`, \`/robots.txt\`, \`/api/health\`) are publicly readable without authentication.
-- **Anonymous Agent Identity:** Agents that require an identity handshake can request an anonymous session token from \`${ORIGIN}/api/auth/identity\`.
+function shouldServeMarkdown(request) {
+  const accept = (request.headers.get('Accept') || '').toLowerCase();
+  if (accept.includes('text/markdown')) return true;
 
-## Discovery Endpoints
-- Protected Resource Metadata (RFC 9728): \`${ORIGIN}/.well-known/oauth-protected-resource\`
-- Authorization Server Metadata (RFC 8414): \`${ORIGIN}/.well-known/oauth-authorization-server\`
-`;
+  const ua = request.headers.get('User-Agent') || '';
+  const isUserTriggeredAgent = AI_USER_AGENTS.some((bot) => ua.includes(bot));
+  if (isUserTriggeredAgent && !accept.includes('text/html')) {
+    return true;
+  }
+  return false;
+}
 
-/**
- * Clone a Response with standard security headers and appropriate Cache-Control.
- */
-function withResponseHeaders(response, pathname) {
+function markdownResponse(text, mdPath, includeNegotiationHeaders = false) {
+  const headers = {
+    'Content-Type': 'text/markdown; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Link: pageLinkHeader(mdPath),
+    ...SECURITY_HEADERS,
+  };
+  if (includeNegotiationHeaders) {
+    headers.Vary = 'Accept, User-Agent';
+  }
+  return new Response(text, { headers });
+}
+
+function htmlResponse(html, mdPath, includeNegotiationHeaders = false) {
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Link: pageLinkHeader(mdPath),
+    ...SECURITY_HEADERS,
+  };
+  if (includeNegotiationHeaders) {
+    headers.Vary = 'Accept, User-Agent';
+  }
+  return new Response(html, { headers });
+}
+
+function jsonResponse(data, status = 200, extraHeaders = {}) {
+  return Response.json(data, {
+    status,
+    headers: {
+      'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+function withResponseHeaders(response, pathname, mdPath = '/index.md') {
   const headers = new Headers(response.headers);
-
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
     headers.set(key, value);
   }
@@ -126,6 +100,8 @@ function withResponseHeaders(response, pathname) {
     headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   } else if (contentType.includes('text/html')) {
     headers.set('Cache-Control', 'no-cache');
+    headers.set('Vary', 'Accept, User-Agent');
+    headers.set('Link', pageLinkHeader(mdPath));
   }
 
   return new Response(response.body, {
@@ -135,41 +111,163 @@ function withResponseHeaders(response, pathname) {
   });
 }
 
-function jsonResponse(data, status = 200) {
-  return Response.json(data, {
-    status,
-    headers: {
-      ...SECURITY_HEADERS,
-      'Cache-Control': 'no-store',
-    },
-  });
+async function sha256Hex(text) {
+  const data = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * Determine whether a request expects an HTML page (for SPA fallback).
- */
 function isHtmlNavigation(request, pathname) {
   const accept = request.headers.get('Accept') || '';
   const hasExtension = /\.[a-zA-Z0-9]+$/.test(pathname);
   return !hasExtension && accept.includes('text/html');
 }
 
+const PRICING_HTML = renderPageHtml({
+  title: 'Pricing & Services | Bharath Kumar AR S',
+  description: 'Transparent web development, ASP.NET Core, WordPress, React, and Cloudflare Workers pricing from Bharath Kumar AR S.',
+  canonicalPath: '/pricing',
+  mdPath: '/pricing.md',
+  bodyHtml: `
+    <h1>Web Development Services &amp; Pricing</h1>
+    <p>Transparent project and hourly rates by Bharath Kumar AR S for websites, ASP.NET Core backends, WordPress platforms, React interfaces, and Cloudflare Workers deployments.</p>
+    <h2>Starter Website — $250 USD</h2>
+    <p>Responsive portfolio or WordPress site, semantic SEO metadata, contact integration, and Cloudflare Workers deployment.</p>
+    <h2>Full-Stack Web Application — $600 USD</h2>
+    <p>End-to-end React or ASP.NET Core application with REST APIs, SQL database schema, and production CI/CD.</p>
+    <h2>Hourly Consulting — $40 USD / hr</h2>
+    <p>Targeted debugging, WordPress maintenance, performance optimization, and Cloudflare Workers migration support.</p>
+    <p>Machine-readable pricing: <a href="/api/v1/pricing">/api/v1/pricing</a> | <a href="/pricing.md">/pricing.md</a></p>
+    <script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Service',
+      name: 'Web Development & Software Consulting',
+      serviceType: 'Web Development',
+      provider: { '@type': 'Person', name: 'Bharath Kumar AR S', url: ORIGIN },
+      offers: PRICING_TIERS.map((tier) => ({
+        '@type': 'Offer',
+        name: tier.name,
+        description: tier.description,
+        price: String(tier.price),
+        priceCurrency: tier.currency,
+        url: `${ORIGIN}/pricing`,
+      })),
+    })}</script>
+  `,
+});
+
+const API_HTML = renderPageHtml({
+  title: 'Bharath Kumar AR S Portfolio API | REST & OpenAPI Docs',
+  description: 'Public REST API documentation, authentication guide, and OpenAPI 3.1 specification for portfolio.sathyamusicalstudio.in.',
+  canonicalPath: '/api',
+  mdPath: '/api.md',
+  bodyHtml: `
+    <h1>Bharath Kumar AR S Portfolio API Documentation</h1>
+    <p>Programmatic REST access to developer profile, featured projects, and service pricing. View the <a href="/openapi.json">OpenAPI 3.1 Specification</a> or <a href="/auth.md">Agent Auth Guide</a>.</p>
+    <h2>Endpoints</h2>
+    <ul>
+      <li><code>GET /api/health</code> — Service health check</li>
+      <li><code>GET /api/v1/profile</code> — Developer profile and skills</li>
+      <li><code>GET /api/v1/projects?q=library</code> — Featured projects</li>
+      <li><code>GET /api/v1/pricing</code> — Service pricing tiers in USD</li>
+      <li><code>GET /api/v1/protected</code> — Demonstrates RFC 9728 401 WWW-Authenticate discovery</li>
+    </ul>
+    <h2>Example Request</h2>
+    <pre>curl -s ${ORIGIN}/api/v1/projects?q=library</pre>
+  `,
+});
+
+const DOCS_HTML = renderPageHtml({
+  title: 'Developer & Agent Documentation | Bharath Kumar AR S',
+  description: 'Documentation for REST APIs, OpenAPI, MCP servers, WebMCP tools, and agent authentication on portfolio.sathyamusicalstudio.in.',
+  canonicalPath: '/docs',
+  mdPath: '/docs.md',
+  bodyHtml: `
+    <h1>Developer &amp; Agent Documentation</h1>
+    <p>Architecture and integration reference for <code>portfolio.sathyamusicalstudio.in</code>.</p>
+    <h2>Integrations</h2>
+    <ul>
+      <li><a href="/api">REST API Reference</a> &amp; <a href="/openapi.json">OpenAPI 3.1 Spec</a></li>
+      <li><a href="/mcp">Product MCP Server</a> &amp; <a href="/docs/mcp">Docs MCP Server</a></li>
+      <li><a href="/auth.md">Agent Auth Guide (WorkOS auth.md)</a></li>
+      <li><a href="/llms.txt">llms.txt</a> &amp; <a href="/docs/llms.txt">docs/llms.txt</a></li>
+    </ul>
+  `,
+});
+
+const MCP_HTML = renderPageHtml({
+  title: 'Portfolio MCP Server | Bharath Kumar AR S',
+  description: 'Streamable HTTP Model Context Protocol (MCP) server for Bharath Kumar AR S portfolio tools.',
+  canonicalPath: '/mcp',
+  mdPath: '/mcp.md',
+  bodyHtml: `
+    <h1>Portfolio MCP Server</h1>
+    <p>Streamable HTTP JSON-RPC 2.0 endpoint: <code>POST ${ORIGIN}/mcp</code></p>
+    <p>Documentation MCP Server: <code>POST ${ORIGIN}/docs/mcp</code></p>
+    <h2>Tools</h2>
+    <ul>
+      <li><code>get_portfolio_profile</code> — Retrieve developer bio, skills, and contact links</li>
+      <li><code>list_projects</code> — List or filter featured projects</li>
+      <li><code>get_service_pricing</code> — Retrieve service packages in USD</li>
+    </ul>
+  `,
+});
+
+const DOCS_MCP_HTML = renderPageHtml({
+  title: 'Portfolio Docs MCP Server | Bharath Kumar AR S',
+  description: 'Streamable HTTP Model Context Protocol (MCP) server for querying portfolio documentation.',
+  canonicalPath: '/docs/mcp',
+  mdPath: '/docs.md',
+  bodyHtml: `
+    <h1>Portfolio Docs MCP Server</h1>
+    <p>Streamable HTTP JSON-RPC 2.0 endpoint: <code>POST ${ORIGIN}/docs/mcp</code></p>
+    <h2>Tools</h2>
+    <ul>
+      <li><code>list_docs</code> — List available documentation pages</li>
+      <li><code>read_doc</code> — Read <code>llms</code>, <code>api</code>, <code>pricing</code>, or <code>auth</code> documentation</li>
+    </ul>
+  `,
+});
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
 
-    if (pathname === '/api/health') {
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        return new Response('Method Not Allowed', { status: 405 });
-      }
-      return jsonResponse({
-        ok: true,
-        service: 'developer-portfolio',
-        timestamp: new Date().toISOString(),
+    // 1. Static text/markdown & discovery files
+    if (pathname === '/llms.txt') {
+      return new Response(LLMS_TXT, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', ...SECURITY_HEADERS },
+      });
+    }
+    if (pathname === '/docs/llms.txt') {
+      return new Response(DOCS_LLMS_TXT, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', ...SECURITY_HEADERS },
+      });
+    }
+    if (pathname === '/api/llms.txt') {
+      return new Response(API_LLMS_TXT, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', ...SECURITY_HEADERS },
+      });
+    }
+    if (pathname === '/pricing/llms.txt') {
+      return new Response(PRICING_LLMS_TXT, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', ...SECURITY_HEADERS },
       });
     }
 
+    if (pathname === '/index.md') return markdownResponse(INDEX_MD, '/index.md');
+    if (pathname === '/pricing.md') return markdownResponse(PRICING_MD, '/pricing.md');
+    if (pathname === '/api.md') return markdownResponse(API_MD, '/api.md');
+    if (pathname === '/docs.md') return markdownResponse(DOCS_MD, '/docs.md');
+    if (pathname === '/mcp.md') return markdownResponse(MCP_MD, '/mcp.md');
+    if (pathname === '/auth.md') return markdownResponse(AUTH_MD, '/auth.md');
+
+    if (pathname === '/openapi.json') {
+      return jsonResponse(OPENAPI_SPEC, 200, { 'Cache-Control': 'no-cache' });
+    }
+
+    // 2. Well-Known Discovery Endpoints
     if (pathname === '/.well-known/oauth-protected-resource') {
       return jsonResponse({
         resource: ORIGIN,
@@ -194,14 +292,187 @@ export default {
       });
     }
 
-    if (pathname === '/auth.md') {
-      return new Response(AUTH_MD, {
-        headers: {
-          'Content-Type': 'text/markdown; charset=utf-8',
-          'Cache-Control': 'no-cache',
-          ...SECURITY_HEADERS,
+    if (pathname === '/.well-known/api-catalog') {
+      return Response.json(
+        {
+          linkset: [
+            {
+              anchor: `${ORIGIN}/api`,
+              'service-desc': [{ href: `${ORIGIN}/openapi.json`, type: 'application/openapi+json' }],
+              'service-doc': [{ href: `${ORIGIN}/docs`, type: 'text/html' }],
+              status: [{ href: `${ORIGIN}/api/health`, type: 'application/json' }],
+            },
+          ],
         },
+        {
+          headers: {
+            'Content-Type': 'application/linkset+json;profile="https://www.rfc-editor.org/info/rfc9727"',
+            'Cache-Control': 'no-cache',
+            ...SECURITY_HEADERS,
+          },
+        }
+      );
+    }
+
+    if (pathname === '/.well-known/agent-skills/portfolio-skill.md') {
+      return markdownResponse(PORTFOLIO_SKILL_MD, '/.well-known/agent-skills/portfolio-skill.md');
+    }
+
+    if (pathname === '/.well-known/agent-skills/index.json') {
+      const digest = await sha256Hex(PORTFOLIO_SKILL_MD);
+      return jsonResponse({
+        $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+        skills: [
+          {
+            name: 'bharath-developer-portfolio',
+            description: 'Query Bharath Kumar AR S developer profile, featured projects, and service pricing.',
+            type: 'skill-md',
+            url: `${ORIGIN}/.well-known/agent-skills/portfolio-skill.md`,
+            digest: `sha256:${digest}`,
+          },
+        ],
       });
+    }
+
+    if (pathname === '/.well-known/agent-card.json') {
+      return jsonResponse({
+        name: 'Bharath Kumar AR S Portfolio Agent',
+        description: 'Developer portfolio, project catalog, and web development service pricing agent.',
+        url: ORIGIN,
+        version: '1.0.0',
+        capabilities: { streaming: false, pushNotifications: false },
+        defaultInputModes: ['text/plain', 'application/json'],
+        defaultOutputModes: ['application/json', 'text/markdown'],
+        skills: [
+          {
+            id: 'portfolio-info',
+            name: 'Developer Profile & Projects',
+            description: 'Retrieve skills, Syncfusion experience, featured projects, and service pricing.',
+          },
+        ],
+      });
+    }
+
+    const aiCatalog = {
+      servers: [
+        {
+          name: 'portfolio-mcp',
+          description: 'Portfolio profile, projects, and pricing tools.',
+          url: `${ORIGIN}/mcp`,
+          transport: 'streamable-http',
+          cardUrl: `${ORIGIN}/mcp/server-card`,
+        },
+        {
+          name: 'portfolio-docs-mcp',
+          description: 'Documentation and reference tools.',
+          url: `${ORIGIN}/docs/mcp`,
+          transport: 'streamable-http',
+          cardUrl: `${ORIGIN}/docs/mcp/server-card`,
+        },
+      ],
+    };
+
+    if (
+      pathname === '/.well-known/ai-catalog.json' ||
+      pathname === '/.well-known/ard.json' ||
+      pathname === '/.well-known/mcp/manifest.json'
+    ) {
+      return jsonResponse(aiCatalog);
+    }
+
+    if (pathname === '/mcp/server-card') {
+      return jsonResponse({
+        name: 'portfolio-mcp',
+        description: 'Streamable HTTP MCP server for Bharath Kumar AR S portfolio.',
+        url: `${ORIGIN}/mcp`,
+        transport: 'streamable-http',
+        tools: ['get_portfolio_profile', 'list_projects', 'get_service_pricing'],
+      });
+    }
+
+    if (pathname === '/docs/mcp/server-card') {
+      return jsonResponse({
+        name: 'portfolio-docs-mcp',
+        description: 'Streamable HTTP MCP server for portfolio documentation.',
+        url: `${ORIGIN}/docs/mcp`,
+        transport: 'streamable-http',
+        tools: ['list_docs', 'read_doc'],
+      });
+    }
+
+    if (pathname === '/.well-known/http-message-signatures-directory') {
+      return jsonResponse({
+        keys: [
+          {
+            kty: 'OKP',
+            crv: 'Ed25519',
+            kid: 'portfolio-bot-auth-2026',
+            x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+            nbf: 1735689600,
+            exp: 1893456000,
+          },
+        ],
+      });
+    }
+
+    // 3. MCP Streamable HTTP Endpoints
+    if (pathname === '/mcp' && request.method === 'POST') {
+      return handleMcpRequest(request, false, SECURITY_HEADERS);
+    }
+    if (pathname === '/docs/mcp' && request.method === 'POST') {
+      return handleMcpRequest(request, true, SECURITY_HEADERS);
+    }
+
+    // 4. REST API Endpoints
+    if (pathname === '/api/health') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return jsonResponse(
+          { error: 'method_not_allowed', message: 'Use GET or HEAD for /api/health.', hint: 'Send GET /api/health.' },
+          405,
+          { Allow: 'GET, HEAD' }
+        );
+      }
+      return jsonResponse({
+        ok: true,
+        service: 'developer-portfolio',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (pathname === '/api/v1/profile') {
+      return jsonResponse(PORTFOLIO_PROFILE);
+    }
+
+    if (pathname === '/api/v1/projects') {
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+      const projects = q
+        ? PROJECTS.filter(
+            (p) => p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
+          )
+        : PROJECTS;
+      return jsonResponse({ count: projects.length, projects });
+    }
+
+    if (pathname === '/api/v1/pricing') {
+      return jsonResponse({ currency: 'USD', tiers: PRICING_TIERS });
+    }
+
+    if (pathname === '/api/v1/protected') {
+      const auth = request.headers.get('Authorization') || '';
+      if (!auth.startsWith('Bearer ')) {
+        return jsonResponse(
+          {
+            error: 'unauthorized',
+            message: 'Bearer access token required for /api/v1/protected.',
+            hint: `Discover auth endpoints via ${ORIGIN}/.well-known/oauth-protected-resource`,
+          },
+          401,
+          {
+            'WWW-Authenticate': `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource"`,
+          }
+        );
+      }
+      return jsonResponse({ ok: true, scope: 'portfolio:read' });
     }
 
     if (pathname === '/api/auth/identity') {
@@ -213,25 +484,63 @@ export default {
       });
     }
 
-    if (pathname === '/pricing' || pathname === '/pricing/') {
-      return new Response(PRICING_HTML, {
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-cache',
-          ...SECURITY_HEADERS,
+    if (pathname.startsWith('/api/')) {
+      return jsonResponse(
+        {
+          error: 'not_found',
+          message: `API endpoint "${pathname}" does not exist.`,
+          hint: `Inspect available endpoints at ${ORIGIN}/openapi.json`,
         },
-      });
+        404
+      );
     }
 
+    // 5. Content-negotiated HTML/Markdown pages
+    if (pathname === '/pricing' || pathname === '/pricing/') {
+      return shouldServeMarkdown(request)
+        ? markdownResponse(PRICING_MD, '/pricing.md', true)
+        : htmlResponse(PRICING_HTML, '/pricing.md', true);
+    }
+
+    if (pathname === '/api' || pathname === '/api/') {
+      return shouldServeMarkdown(request)
+        ? markdownResponse(API_MD, '/api.md', true)
+        : htmlResponse(API_HTML, '/api.md', true);
+    }
+
+    if (pathname === '/docs' || pathname === '/docs/') {
+      return shouldServeMarkdown(request)
+        ? markdownResponse(DOCS_MD, '/docs.md', true)
+        : htmlResponse(DOCS_HTML, '/docs.md', true);
+    }
+
+    if (pathname === '/mcp' || pathname === '/mcp/') {
+      return shouldServeMarkdown(request)
+        ? markdownResponse(MCP_MD, '/mcp.md', true)
+        : htmlResponse(MCP_HTML, '/mcp.md', true);
+    }
+
+    if (pathname === '/docs/mcp' || pathname === '/docs/mcp/') {
+      return shouldServeMarkdown(request)
+        ? markdownResponse(DOCS_MD, '/docs.md', true)
+        : htmlResponse(DOCS_MCP_HTML, '/docs.md', true);
+    }
+
+    if (pathname === '/' && shouldServeMarkdown(request)) {
+      return markdownResponse(INDEX_MD, '/index.md', true);
+    }
+
+    // 6. Static Assets & SPA Fallback
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response('Method Not Allowed', {
-        status: 405,
-        headers: { Allow: 'GET, HEAD', ...SECURITY_HEADERS },
-      });
+      return jsonResponse(
+        { error: 'method_not_allowed', message: 'Only GET and HEAD are supported.', hint: 'Use GET.' },
+        405,
+        { Allow: 'GET, HEAD' }
+      );
     }
 
     if (!env.ASSETS) {
-      return new Response('ASSETS binding is not configured.', { status: 500 });
+      return jsonResponse({ error: 'server_error', message: 'ASSETS binding is not configured.' }, 500);
     }
 
     let assetResponse = await env.ASSETS.fetch(request);
@@ -241,6 +550,6 @@ export default {
       assetResponse = await env.ASSETS.fetch(new Request(indexUrl, request));
     }
 
-    return withResponseHeaders(assetResponse, pathname);
+    return withResponseHeaders(assetResponse, pathname, '/index.md');
   },
 };
