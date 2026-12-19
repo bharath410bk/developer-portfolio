@@ -35,6 +35,7 @@ const Navbar = ({ theme, toggleTheme }) => {
         <a href="#skills">Skills</a>
         <a href="#projects">Projects</a>
         <a href="#experience">Experience</a>
+        <a href="/pricing">Pricing</a>
         <a href="#contact">Contact</a>
         <button onClick={toggleTheme} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-main)', display: 'flex', alignItems: 'center' }}>
           {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
