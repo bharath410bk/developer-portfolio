@@ -543,11 +543,40 @@ export default {
       return jsonResponse({ error: 'server_error', message: 'ASSETS binding is not configured.' }, 500);
     }
 
-    let assetResponse = await env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
 
-    if (assetResponse.status === 404 && isHtmlNavigation(request, pathname)) {
-      const indexUrl = new URL('/index.html', url.origin);
-      assetResponse = await env.ASSETS.fetch(new Request(indexUrl, request));
+    if (assetResponse.status === 404) {
+      if (shouldServeMarkdown(request)) {
+        const notFoundMd = `# 404 Not Found\n\nThe requested path \`${pathname}\` does not exist on ${ORIGIN}.\n\n## Helpful Resources\n- [Portfolio Home](${ORIGIN}/)\n- [Documentation](${ORIGIN}/docs)\n- [llms.txt](${ORIGIN}/llms.txt)\n- [Sitemap](${ORIGIN}/sitemap.xml)\n`;
+        return new Response(notFoundMd, {
+          status: 404,
+          headers: {
+            'Content-Type': 'text/markdown; charset=utf-8',
+            Vary: 'Accept, User-Agent',
+            'Cache-Control': 'no-cache',
+            Link: pageLinkHeader('/index.md'),
+            ...SECURITY_HEADERS,
+          },
+        });
+      }
+
+      const notFoundHtml = renderPageHtml({
+        title: '404 Not Found | Bharath Kumar AR S',
+        description: 'The requested resource was not found.',
+        canonicalPath: '/',
+        mdPath: '/index.md',
+        bodyHtml: `<h1>404 — Page Not Found</h1><p>The requested path <code>${pathname}</code> does not exist. Try <a href="/">Home</a>, <a href="/docs">Docs</a>, <a href="/llms.txt">llms.txt</a>, or <a href="/sitemap.xml">sitemap.xml</a>.</p>`,
+      });
+      return new Response(notFoundHtml, {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          Vary: 'Accept, User-Agent',
+          'Cache-Control': 'no-cache',
+          Link: pageLinkHeader('/index.md'),
+          ...SECURITY_HEADERS,
+        },
+      });
     }
 
     return withResponseHeaders(assetResponse, pathname, '/index.md');
