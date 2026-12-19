@@ -9,11 +9,19 @@ import {
   API_MD,
 } from './content.js';
 
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
 const PRODUCT_TOOLS = [
   {
     name: 'get_portfolio_profile',
     description: 'Get Bharath Kumar AR S developer profile, skills, company, and contact info.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'list_projects',
@@ -25,11 +33,13 @@ const PRODUCT_TOOLS = [
       },
       additionalProperties: false,
     },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'get_service_pricing',
     description: 'Get transparent web development and consulting pricing tiers in USD.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
 ];
 
@@ -38,6 +48,7 @@ const DOCS_TOOLS = [
     name: 'list_docs',
     description: 'List available documentation pages for portfolio.sathyamusicalstudio.in.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
   {
     name: 'read_doc',
@@ -50,6 +61,7 @@ const DOCS_TOOLS = [
       required: ['doc'],
       additionalProperties: false,
     },
+    annotations: READ_ONLY_ANNOTATIONS,
   },
 ];
 
